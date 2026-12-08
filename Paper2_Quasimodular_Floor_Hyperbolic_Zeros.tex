@@ -1,0 +1,218 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\HH}{\mathbb{H}}
+
+\title{\textbf{A Formally Verified Polynomial Floor for Prime-Detecting Quasimodular Forms, Eisenstein $s = 1/2$ Horocycle Signatures, and the Twin-Prime Detector $G(q) = (1 + q^2)R(q)$}}
+
+\author{Leonardo Arzeno}
+\date{November 30, 2026 (revised December 2, 2026)}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We investigate the prime-detecting $q$-series $R(q) = \sum_{n \ge 1} r(n) q^n$ with arithmetic coefficients
+\[
+r(n) = 5 \sum_{\substack{d \mid n \\ 1 < d < n}} d\left(n^2 - n + 1 - d^2\right),
+\]
+its twin-prime detector $G(q) = (1 + q^2) R(q) = \sum_{n \ge 1} g(n) q^n$, and the distribution of the zeros of $R(\tau)$ near the rational cusps of $\mathrm{SL}_2(\Z)\backslash\HH$. First, we establish the closed identity $r(n) = 5\bigl[(n^2 - n + 1)\sigma_1(n) - \sigma_3(n)\bigr]$, proving that $R(\tau)$ belongs to the $7$-dimensional mixed-weight quasimodular space $\widetilde{M}_{\le 6}(\mathrm{SL}_2(\Z)) = \Q[E_2, E_4, E_6]_{\le 6}$ directly related to the prime-detecting Eisenstein forms of Craig, van Ittersum, and Ono. Second, we prove and formally verify in Lean~4 (zero \texttt{sorry}, standard axioms) the exact semiprime factorization
+\[
+r(pq) = 5(p + q)(pq + 1 - p - q)(pq + 1 + p + q),
+\]
+the exact polynomial floor $r(n)^2 \ge 25\,n\,(n - 1)^4$ for every composite $n \ge 4$ (with equality attained at prime squares $n = p^2$), and the twin-prime characterization $g(n) = 0 \iff n-2, n$ prime for $n \ge 5$. Third, for the Fourier coefficients $D_m^{(R)}(y_0)$ of $\log|R(q)/q^4|$ on the circle $|q| = e^{-2\pi y_0}$, we observe the decay $D_m^{(R)}(y_0) \to 0$, relate it heuristically to horocycle equidistribution on $\mathrm{SL}_2(\Z)\backslash\HH$, and exhibit the numerical $s = 1/2$ Eisenstein signature $D_m^{(R)}(y_0)/\sqrt{y_0} = a(y_0) + b(y_0)\,d(m)$ ($b \to -5.00$, $R^2 = 0.999887$ at $y_0 = 10^{-6}$). Finally, we analyze rational cusp amplification for $G(q)$ at $\tau = 1/4 + iy$, where a (conjectural) square-root cancellation of $\chi_4(p)$ over twin primes would match the $y^{-3}$ exponent, and the Rouch\'e stability obstruction for zero rigidity.
+\end{abstract}
+
+\noindent\textbf{Keywords:} quasimodular forms, prime detection, Eisenstein series, horocycle equidistribution, twin primes, Lean~4 formalization.
+
+\noindent\textbf{MSC 2020:} 11F11, 11F30, 11A41, 68V20.
+
+\section{Introduction}
+
+Recently, Craig, van Ittersum, and Ono~\cite{CraigVanIttersumOno2024} demonstrated that integer partitions and mixed-weight quasimodular forms on $\mathrm{SL}_2(\Z)$ detect prime numbers via non-negative Fourier coefficients vanishing precisely at the primes. Subsequent work by Kane, Krishnamoorthy, and Lau~\cite{Kane2025} and van Ittersum, Mauth, Ono, and Singh~\cite{vIMOS2025} proved that every prime-detecting quasimodular form lies in the quasimodular Eisenstein space $\mathcal{E}$ generated additively by even-weight Eisenstein series and their derivatives, while Allen and Craig~\cite{AllenCraig2026} studied coefficient ``strips'' determined by the smallest prime factor for $f_{k,\ell}$ in the regime $k \ge 3$.
+
+In this paper we study the canonical weight-$\le 6$ representative $R(q) = 5 F(q) = 30 H_6(q)$, where $F(q) = \sum_{n \ge 1}\bigl((n^2 - n + 1)\sigma_1(n) - \sigma_3(n)\bigr)q^n$—corresponding precisely to the boundary case $(k, \ell) = (1, 3)$ outside the $k \ge 3$ hypothesis of~\cite{AllenCraig2026}—together with its shifted twin-prime detector $G(q) = (1 + q^2) R(q)$. Our contributions are fourfold:
+\begin{enumerate}
+    \item We derive the closed quasimodular identity $r(n) = 5[(n^2 - n + 1)\sigma_1(n) - \sigma_3(n)]$ and explicit polynomial representation of $R(\tau)$ inside the $7$-dimensional space $\widetilde{M}_{\le 6}(\mathrm{SL}_2(\Z))$.
+    \item We prove and formally verify in Lean~4 (\texttt{PisoR.lean}, zero \texttt{sorry}, standard axioms) the exact semiprime factorization, the exact polynomial floor $r(n)^2 \ge 25\,n\,(n - 1)^4$ for all composite $n \ge 4$ (with equality at $n = p^2$), and the twin-prime detector $g(n) = 0 \iff n-2, n$ prime.
+    \item We relate the decay $D_m^{(R)}(y_0) \to 0$ heuristically to horocycle equidistribution on $\mathrm{SL}_2(\Z)\backslash\HH$ and observe numerically the $s = 1/2$ Eisenstein spectral law $D_m^{(R)}(y_0)/\sqrt{y_0} = a(y_0) + b(y_0)\,d(m)$ with $b(y_0) \to -5.00$ and $R^2 = 0.999887$ at $y_0 = 10^{-6}$.
+    \item We quantify the zero displacements of $G(\tau)$ under twin-prime lifting, explain how a square-root cancellation of $\sum_{\text{twin } p} \chi_4(p)$ at the rational cusp $\tau = 1/4 + iy$ would enforce Rouch\'e stability (this cancellation is not proved), and analyze the $\mathrm{O}(2, 2)$ Siegel--Narain theta geometry of $\det(g) = -2$.
+\end{enumerate}
+
+\section{Closed Quasimodular Form and the Polynomial Floor Theorem}
+
+For $n \in \N$, define
+\[
+r(n) = 5 \sum_{\substack{d \mid n \\ 1 < d < n}} d\left(n^2 - n + 1 - d^2\right),
+\qquad
+g(n) = r(n) + r(n - 2).
+\]
+
+\begin{proposition}[Closed Form in $\widetilde{M}_{\le 6}(\mathrm{SL}_2(\Z))$]\label{prop:quasi}
+For every integer $n \ge 1$,
+\begin{equation}\label{eq:r_sigma}
+r(n) = 5\Bigl[(n^2 - n + 1)\,\sigma_1(n) - \sigma_3(n)\Bigr].
+\end{equation}
+Consequently, in terms of the normalized Eisenstein series $E_2, E_4, E_6$,
+\begin{equation}\label{eq:R_E246}
+R(\tau) = \frac{1}{48}\left[-\frac{5}{36}\bigl(E_2^3 - 3E_2 E_4 + 2E_6\bigr) + \frac{5}{6}\bigl(E_2^2 - E_4\bigr) - 10 E_2 - E_4 + 11\right] \in \widetilde{M}_{\le 6}(\mathrm{SL}_2(\Z)).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Substituting $\sum_{1 < d < n,\, d \mid n} d = \sigma_1(n) - n - 1$ and $\sum_{1 < d < n,\, d \mid n} d^3 = \sigma_3(n) - n^3 - 1$ into the definition of $r(n)$, the boundary polynomial terms satisfy $(n^2 - n + 1)(-n - 1) + n^3 + 1 \equiv 0$, proving~\eqref{eq:r_sigma}. Writing $\theta = q\frac{d}{dq}$ and using $\sum_{n \ge 1} \sigma_1(n) q^n = \frac{1 - E_2}{24}$ and $\sum_{n \ge 1} \sigma_3(n) q^n = \frac{E_4 - 1}{240}$, we obtain
+\[
+R(q) = \frac{1}{48}\bigl(-10\,\theta^2 E_2 + 10\,\theta E_2 - 10 E_2 - E_4 + 11\bigr).
+\]
+Applying Ramanujan's differential identities $\theta E_2 = \frac{E_2^2 - E_4}{12}$ and $\theta^2 E_2 = \frac{E_2^3 - 3E_2 E_4 + 2E_6}{72}$ yields~\eqref{eq:R_E246}.
+\end{proof}
+
+Equation~\eqref{eq:R_E246} matches direct series evaluation to $1.7 \times 10^{-14}$ and satisfies the exact quasimodular transformation law under $\tau \mapsto -1/\tau$ to $9.4 \times 10^{-17}$. Note also that near $\tau = iy_0$ ($y_0 \to 0^+$), the weight-$6$ component $E_2^3 - 3E_2 E_4 + 2E_6$ cancels identically at orders $y_0^{-6}$ and $y_0^{-5}$, leaving the leading $y_0^{-4}$ pole matching $r(n) \sim n^3$.
+
+\begin{theorem}[Polynomial Floor and Twin-Prime Detector; \texttt{PisoR.lean}]\label{thm:floor}
+The arithmetic functions $r(n)$ and $g(n)$ satisfy:
+\begin{enumerate}
+    \item (\texttt{r\_primo}) $r(p) = 0$ for every prime $p$.
+    \item (\texttt{r\_quadrado\_primo}) $r(p^2) = 5\,p\,(p^2 - 1)^2$ for every prime $p$.
+    \item (\texttt{r\_semiprimo}) For all distinct primes $p \neq q$,
+    \[
+    r(pq) = 5(p + q)(pq + 1 - p - q)(pq + 1 + p + q).
+    \]
+    \item (\texttt{r\_pos\_composto}) $r(n) > 0$ for every composite integer $n \ge 4$.
+    \item (\texttt{r\_piso\_quadrado}) For every composite integer $n \ge 4$,
+    \[
+    25\,n\,(n - 1)^4 \le r(n)^2 \qquad \Longleftrightarrow \qquad r(n) \ge 5\sqrt{n}\,(n - 1)^2,
+    \]
+    with equality attained at every prime square $n = p^2$.
+    \item (\texttt{detector\_gemeos}) For every $n \ge 5$, $g(n) = 0$ if and only if both $n - 2$ and $n$ are prime.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Every proper divisor $1 < d < n$ satisfies $d \le n - 1$, hence $n^2 - n + 1 - d^2 \ge n^2 - n + 1 - (n-1)^2 = n > 0$, so every summand $d(n^2 - n + 1 - d^2)$ of $r(n)$ is strictly positive. Parts~(1) and~(2) follow immediately from the proper divisor sets $\emptyset$ of $p$ and $\{p\}$ of $p^2$. For Part~(3), the proper divisors of $pq$ ($p \neq q$) are $\{p, q\}$; setting $s = p + q$ and $n = pq$,
+\[
+p(n^2 - n + 1 - p^2) + q(n^2 - n + 1 - q^2) = s(n^2 - n + 1) - s(s^2 - 3n) = s\bigl((n+1)^2 - s^2\bigr).
+\]
+For Part~(4), any composite $n \ge 4$ has at least one proper prime divisor $d \mid n$, giving $r(n) \ge 5 d(n^2 - n + 1 - d^2) > 0$.
+
+For Part~(5), let $d$ be a prime divisor of composite $n \ge 4$ and set $e = n/d \ge 2$. If $d = e$ (so $n = d^2$), the single term $d$ yields $r(n) \ge 5d(n - 1)^2$, hence $r(n)^2 \ge 25 d^2(n - 1)^4 = 25n(n-1)^4$. If $d \neq e$, the complementary pair $\{d, e\}$ contributes $5(d + e)\bigl((de + 1)^2 - (d + e)^2\bigr) \le r(n)$. Writing $d = a + 2$ and $e = b + 2$ with $a, b \ge 0$, the polynomial difference
+\[
+\Bigl((d + e)\bigl((de + 1)^2 - (d + e)^2\bigr)\Bigr)^2 - de(de - 1)^4
+\]
+has strictly positive coefficients in $(a, b)$ (constant term $972$, verified algebraically by \texttt{ring\_nf; positivity} in \texttt{PisoR.lean}). Multiplying by $25$ establishes $25n(n-1)^4 \le r(n)^2$. Finally, Part~(6) follows from $r(n) \ge 0$, Part~(1), and Part~(4).
+\end{proof}
+
+\section{Horocycle Equidistribution and Eisenstein $s = 1/2$ Signature}
+
+Consider $R(\tau) = \sum_{n \ge 1} r(n) e^{2\pi i n \tau}$ on the upper half-plane $\HH$, where the rational cusps $a/c \in \Q$ organize the Ford-circle tessellation (the hyperbolic Sierpi\'nski gasket). Since $r(1) = r(2) = r(3) = 0$ and $r(4) = 90$, the function $H(q) = R(q)/q^4$ is holomorphic and non-zero at $q = 0$. For $y_0 > 0$ and $\rho = e^{-2\pi y_0}$ we define the horocycle moments
+\[
+D_m^{(R)}(y_0) := \frac{2}{\rho^m}\cdot\frac{1}{2\pi}\int_0^{2\pi} \log\bigl|H(\rho e^{it})\bigr|\,e^{-imt}\,dt \qquad (m \ge 1),
+\]
+i.e.\ the normalized Fourier coefficients of $\log|H|$ on the circle $|q| = \rho$; by Jensen's formula they equal the Taylor coefficients of $\log H$ minus the contribution of the zeros of $H$ inside the circle (the overall normalization of $R$ only affects $m = 0$). As $y_0 \to 0^+$ we observe $D_m^{(R)}(y_0) \to 0$. Heuristically, this is the equidistribution of closed horocycles in $\mathrm{SL}_2(\Z)\backslash\HH$ (Sarnak~\cite{Sarnak1981}, Zagier~\cite{Zagier1981}); the theorems apply to $\Gamma$-invariant test functions, whereas $R$ is quasimodular, so we do not claim a proof. In the spectral expansion on $L^2(\mathrm{SL}_2(\Z)\backslash\HH)$, the leading non-constant decay rate $O(\sqrt{y_0})$ comes from the real-analytic Eisenstein series $E(\tau, s)$ on the critical line $s = 1/2$, whose $m$-th Fourier coefficient is proportional to the divisor count $d(m) = \tau(m)$.
+
+Table~\ref{tab:eisenstein} presents the linear regression $D_m^{(R)}(y_0)/\sqrt{y_0} = a(y_0) + b(y_0)\,d(m)$ across $m = 1, \dots, 10$ from $y_0 = 10^{-4}$ down to $y_0 = 10^{-6}$.
+
+\begin{table}[h]
+\centering\small
+\caption{Eisenstein $s = 1/2$ spectral fit $D_m^{(R)}(y_0)/\sqrt{y_0} = a(y_0) + b(y_0)\,d(m)$ ($m = 1, \dots, 10$).}
+\label{tab:eisenstein}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$y_0$ & $D_1/\sqrt{y_0}$ & $a(y_0)$ & $b(y_0)$ & $\max|\text{res}|$ & $R^2$ \\
+\midrule
+$1.0 \times 10^{-4}$ & $-7.3229$ & $-3.4064$ & $-4.0253$ & $1.1902$ & $0.953437$ \\
+$5.0 \times 10^{-5}$ & $-7.2001$ & $-2.8462$ & $-4.4738$ & $0.8710$ & $0.982303$ \\
+$2.0 \times 10^{-5}$ & $-7.1734$ & $-2.3544$ & $-4.8142$ & $0.5670$ & $0.994636$ \\
+$1.0 \times 10^{-5}$ & $-7.0494$ & $-2.1025$ & $-4.9478$ & $0.3274$ & $0.997989$ \\
+$5.0 \times 10^{-6}$ & $-6.9723$ & $-1.9421$ & $-4.9976$ & $0.2334$ & $0.999072$ \\
+$2.0 \times 10^{-6}$ & $-6.7936$ & $-1.7903$ & $-4.9999$ & $0.1212$ & $0.999738$ \\
+$1.0 \times 10^{-6}$ & $-6.6691$ & $-1.7031$ & $-4.9692$ & $0.1290$ & $0.999887$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $y_0 = 10^{-6}$, the normalized ratios $D_m/D_1$ cluster tightly by divisor count: $d(m) = 1$: $1.0000$; $d(m) = 2$ ($m = 2,3,5,7$): $1.734\text{--}1.765$; $d(m) = 3$ ($m = 4,9$): $2.487\text{--}2.496$; $d(m) = 4$ ($m = 6,8,10$): $3.232\text{--}3.239$, with slope $b(y_0) \to -5.00$, numerically consistent with the factor $5$ in $r(n)$.
+
+\section{Cusp Amplification, Zero Rigidity, and $\mathrm{O}(2,2)$ Geometry}
+
+To test whether the geometry of $G(\tau) = (1 + q^2) R(\tau)$ enforces infinitely many zero coefficients $g(n) = 0$, we compare $G(\tau)$ against the perturbed function
+\[
+\widetilde{G}(\tau) = G(\tau) + \Delta(\tau), \qquad
+\Delta(\tau) = \sum_{\substack{p > P_0 \\ (p-2, p)\text{ twin}}} 5\sqrt{p}\,(p - 1)^2\,e^{2\pi i p \tau},
+\]
+which lifts all twin-prime zeros above $P_0$ to the polynomial floor of Theorem~\ref{thm:floor}. Table~\ref{tab:zeros} shows representative Newton--Raphson zero shifts $|\tilde{\tau}_k - \tau_k|$ for $P_0 = 20$ ($37$ twin pairs lifted in $(20, 1200]$).
+
+\begin{table}[h]
+\centering\small
+\caption{Exact zero displacements of $G(\tau)$ vs.\ $\widetilde{G}(\tau)$ ($P_0 = 20$).}
+\label{tab:zeros}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$x_k$ & $y_k$ & $|\tilde{\tau}_k - \tau_k|$ & $|\delta\tau_k|/y_k$ & $e^{-2\pi P_0 y_k}$ \\
+\midrule
+$0.276767$ & $0.128626$ & $9.00 \times 10^{-9}$ & $7.00 \times 10^{-8}$ & $4.26 \times 10^{-8}$ \\
+$0.215723$ & $0.076775$ & $3.63 \times 10^{-5}$ & $4.72 \times 10^{-4}$ & $3.99 \times 10^{-5}$ \\
+$0.150585$ & $0.038130$ & $3.17 \times 10^{-3}$ & $8.31 \times 10^{-2}$ & $6.53 \times 10^{-3}$ \\
+$0.115803$ & $0.023209$ & $7.15 \times 10^{-3}$ & $3.08 \times 10^{-1}$ & $4.68 \times 10^{-2}$ \\
+$0.298622$ & $0.014867$ & $2.01 \times 10^{-3}$ & $1.35 \times 10^{-1}$ & $1.41 \times 10^{-1}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three structural conclusions follow:
+\begin{enumerate}
+    \item \textbf{Quasimodular rigidity vs.\ Rouch\'e stability at cusp $1/4$:} Because $\dim \widetilde{M}_{\le 6}(\mathrm{SL}_2(\Z)) = 7$, any nontrivial perturbation $\Delta(q)/(1+q^2)$ supported on $n > P_0$ breaks quasimodularity immediately (yielding $|\Delta|/|G| = 32.2\%$ at $\tau = 1/4 + 0.015i$). At $\tau = 1/4 + iy$, the factor $(1 + q^2) \approx 4\pi y$ drops $|G|$ from $y^{-4}$ to $y^{-3}$; if twin primes were in phase, $|\Delta| \sim y^{-7/2}/\ln^2(1/y)$ would dominate $|G|$ and violate Rouch\'e's theorem. However, $q^p = i\,\chi_4(p)\,e^{-2\pi p y}$ alternates according to $p \bmod 4$. If, in addition, the twin primes satisfied $\sum_{\text{twin } p \le x} \chi_4(p) \ll x^{1/2}/\ln x$ (square-root cancellation, which is not known), partial summation would give $|\Delta(1/4 + iy)| = O(y^{-3}/\ln(1/y)) \ll |G(1/4 + iy)|$ as $y \to 0^+$, and Rouch\'e's theorem would preserve the global zero count. We do not prove this.
+    \item \textbf{Linear vs.\ nonlinear bottleneck in $\mathrm{GL}_2$:} Automorphic methods on $\mathrm{SL}_2(\Z)\backslash\HH$ control linear and bilinear averages of $g(n)$, whereas isolating $\mathbf{1}_{g(n)=0}$ against a bulk of size $X^3$ above a floor of $5X^{5/2}$ via $e^{-t g(n)}$ ($t \sim X^{-5/2}$) requires moments of degree $k \gg X^{1/2}$.
+    \item \textbf{Cuspidal vs.\ interior geometry on $\det(g) = -2$ in $\mathrm{O}(2, 2)$:} Testing Siegel--Narain theta weights $(\|g\|_F^2)^k e^{-y\|g\|_F^2}$ on the lattice layer $\det(g) = ad - bc = -2$ ($1 \le a < d, 1 \le b < c$, $\|g\|_F^2 \le 400{,}000$; $111{,}562$ matrices) reveals a clean geometric separation: balanced double semiprimes (\texttt{EE}) live in the compact interior ($\|g\|_F^2 \approx 4n$, contributing $355$ matrices), whereas twin primes (\texttt{PP}) live at the cusp ($a = b = 1$, $\|g\|_F^2 \approx 2n^2$, contributing $23$ matrices). Increasing the derivative order $k$ suppresses the \texttt{PP} share monotonically ($0.078\% \to 0.007\%$).
+\end{enumerate}
+
+\begin{thebibliography}{9}
+
+\bibitem{CraigVanIttersumOno2024}
+W.~Craig, J.-W.~van Ittersum, and K.~Ono, \emph{Integer partitions detect the primes}, Proc.\ Natl.\ Acad.\ Sci.\ USA \textbf{121} (2024), e2409417121 (\texttt{arXiv:2405.06451}).
+
+\bibitem{Kane2025}
+B.~Kane, K.~Krishnamoorthy, and Y.-K.~Lau, \emph{On a conjecture about prime-detecting quasimodular forms}, Res.\ Math.\ Sci.\ \textbf{12} (2025), \texttt{10.1007/s40687-025-00541-7} (\texttt{arXiv:2507.00147}).
+
+\bibitem{vIMOS2025}
+J.-W.~van Ittersum, L.~Mauth, K.~Ono, and A.~Singh, \emph{Quasimodular forms that detect primes are Eisenstein}, \texttt{arXiv:2507.20432} (2025).
+
+\bibitem{AllenCraig2026}
+K.~Allen and W.~Craig, \emph{Quasimodular forms, partitions, and primes in intervals}, \texttt{arXiv:2609.32053} (2026).
+
+\bibitem{Sarnak1981}
+P.~Sarnak, \emph{Asymptotic behavior of periodic orbits of the horocycle flow and Eisenstein series}, Comm.\ Pure Appl.\ Math.\ \textbf{34} (1981), 719--739.
+
+\bibitem{Zagier1981}
+D.~Zagier, \emph{Eisenstein series and the Riemann zeta function}, Automorphic Forms, Representation Theory and Arithmetic (Bombay, 1979), Tata Inst.\ Fund.\ Res.\ Stud.\ Math.\ \textbf{10} (1981), 275--301.
+
+\bibitem{Iwaniec2002}
+H.~Iwaniec, \emph{Spectral Methods of Automorphic Forms}, 2nd ed., Graduate Studies in Mathematics \textbf{53}, AMS, 2002.
+
+\bibitem{BGS2010}
+J.~Bourgain, A.~Gamburd, and P.~Sarnak, \emph{Affine linear sieve, expanders, and sum-product}, Invent.\ Math.\ \textbf{179} (2010), 559--644.
+
+\end{thebibliography}
+
+\end{document}
